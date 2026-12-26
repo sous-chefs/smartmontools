@@ -2,6 +2,13 @@
 
 This file is used to list changes made in each version of the smartmontools cookbook.
 
+## [3.1.0](https://github.com/sous-chefs/smartmontools/compare/v3.0.0...v3.1.0) (2026-12-26)
+
+
+### Features
+
+* combine explicit smartd devices with configurable discovery ([#101](https://github.com/sous-chefs/smartmontools/issues/101)) ([a2bd984](https://github.com/sous-chefs/smartmontools/commit/a2bd98433ba6fdcf171e28c96f6318e9c9fb5941))
+
 ## [3.0.0](https://github.com/sous-chefs/smartmontools/compare/v2.0.9...v3.0.0) (2026-05-07)
 
 
