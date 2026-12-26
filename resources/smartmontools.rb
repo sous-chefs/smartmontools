@@ -3,6 +3,11 @@
 provides :smartmontools
 unified_mode true
 
+property :manage_package, [true, false], default: true
+property :package_version, String
+property :manage_service, [true, false], default: true
+property :manage_defaults, [true, false], default: true
+property :config_change_action, Symbol, equal_to: [:reload, :restart, :nothing], default: :reload
 property :package_name, String, default: 'smartmontools'
 property :service_name, String, default: lazy {
   if platform_family?('rhel', 'fedora', 'amazon', 'suse')
@@ -79,19 +84,26 @@ end
 
 action :create do
   lines = device_lines
-  package new_resource.package_name
+  notify_service = new_resource.manage_service && new_resource.config_change_action != :nothing
+  if new_resource.manage_package
+    package new_resource.package_name do
+      version new_resource.package_version if new_resource.package_version
+    end
+  end
 
-  template new_resource.default_config_path do
-    cookbook 'smartmontools'
-    source 'smartmontools.default.erb'
-    owner 'root'
-    group 'root'
-    mode '0644'
-    variables(
-      smartd_opts: new_resource.smartd_opts,
-      start_smartd: new_resource.start_smartd
-    )
-    notifies :reload, "service[#{new_resource.service_name}]", :delayed
+  if new_resource.manage_defaults
+    template new_resource.default_config_path do
+      cookbook 'smartmontools'
+      source 'smartmontools.default.erb'
+      owner 'root'
+      group 'root'
+      mode '0644'
+      variables(
+        smartd_opts: new_resource.smartd_opts,
+        start_smartd: new_resource.start_smartd
+      )
+      notifies new_resource.config_change_action, "service[#{new_resource.service_name}]", :delayed if notify_service
+    end
   end
 
   if new_resource.manage_run_d
@@ -119,27 +131,33 @@ action :create do
     group 'root'
     mode '0644'
     variables(device_lines: lines)
-    notifies :reload, "service[#{new_resource.service_name}]", :delayed
+    notifies new_resource.config_change_action, "service[#{new_resource.service_name}]", :delayed if notify_service
   end
 
-  service new_resource.service_name do
-    supports status: true, reload: true, restart: true
-    action new_resource.service_actions
+  if new_resource.manage_service
+    service new_resource.service_name do
+      supports status: true, reload: true, restart: true
+      action new_resource.service_actions
+    end
   end
 end
 
 action :delete do
-  service new_resource.service_name do
-    supports status: true, reload: true, restart: true
-    action %i(stop disable)
+  if new_resource.manage_service
+    service new_resource.service_name do
+      supports status: true, reload: true, restart: true
+      action %i(stop disable)
+    end
   end
 
   file new_resource.config_path do
     action :delete
   end
 
-  file new_resource.default_config_path do
-    action :delete
+  if new_resource.manage_defaults
+    file new_resource.default_config_path do
+      action :delete
+    end
   end
 
   if new_resource.manage_run_d
@@ -150,8 +168,10 @@ action :delete do
     end
   end
 
-  package new_resource.package_name do
-    action :remove
-    only_if { new_resource.remove_package }
+  if new_resource.manage_package
+    package new_resource.package_name do
+      action :remove
+      only_if { new_resource.remove_package }
+    end
   end
 end
