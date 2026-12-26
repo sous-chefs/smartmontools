@@ -79,3 +79,28 @@ smartmontools 'storage' do
   exclude_devices ['sdc']
 end
 ```
+
+## Package and service lifecycle
+
+Set `package_version` to request an exact version on installation. Omit it
+to use the package provider default. The following switches default to true
+and apply to both create and delete.
+
+- `manage_package false` leaves installation and removal to another resource.
+  To install but retain the package on deletion, use `remove_package false`.
+- `manage_service false` skips service actions and change notifications.
+- `manage_defaults false` leaves the platform startup defaults file alone.
+
+`config_change_action` selects the delayed notification when either template
+changes. The default is `:reload`. Choose `:restart` when startup options
+require a new process, or `:nothing` to suppress notifications while keeping
+the configured service actions.
+
+```ruby
+smartmontools 'configuration only' do
+  manage_package false
+  manage_service false
+  manage_defaults false
+  manage_run_d false
+end
+```
