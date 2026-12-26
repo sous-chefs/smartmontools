@@ -24,6 +24,10 @@ property :config_path, String, default: '/etc/smartd.conf'
 property :start_smartd, [String, true, false], default: 'yes'
 property :smartd_opts, String, default: ''
 property :devices, [Array, Hash], default: []
+property :scan_devices, [true, false], default: lazy { devices.empty? }
+property :scan_opts, String, default: '-m root -M exec /usr/share/smartmontools/smartd-runner'
+property :device_defaults, String
+property :exclude_devices, Array, default: []
 property :device_opts, String, default: '-H -l error -l selftest'
 property :run_d, Hash, default: {
   '10mail' => <<~'SCRIPT',
@@ -45,7 +49,36 @@ property :remove_package, [true, false], default: true, desired_state: false
 
 default_action :create
 
+action_class do
+  def device_path(device)
+    path = device.to_s.delete_prefix('/dev/')
+    if path.match?(/[[:space:]#]/) || path.split('/', -1).any? { |part| ['', '.', '..'].include?(part) } || path.empty?
+      raise ArgumentError, 'Expected a device name or /dev/ path'
+    end
+    "/dev/#{path}"
+  end
+
+  def device_lines
+    if !new_resource.scan_devices && (new_resource.devices.empty? || !new_resource.exclude_devices.empty?)
+      raise ArgumentError, 'Without scanning, provide explicit devices and no exclusions'
+    end
+    excluded = new_resource.exclude_devices.map { |device| device_path(device) }.uniq
+    lines = []
+    lines << "DEFAULT #{new_resource.device_defaults}" if new_resource.device_defaults
+    new_resource.devices.each do |device, options|
+      path = device_path(device)
+      raise ArgumentError, 'Explicit devices cannot also be excluded' if excluded.include?(path)
+      lines << "#{path} #{options || new_resource.device_opts}"
+    end
+    excluded.each { |path| lines << "#{path} -d ignore" }
+    lines << "DEVICESCAN #{new_resource.scan_opts}".rstrip if new_resource.scan_devices
+    raise ArgumentError, 'Use one line per device directive' if lines.any? { |line| line.match?(/[\r\n]/) }
+    lines
+  end
+end
+
 action :create do
+  lines = device_lines
   package new_resource.package_name
 
   template new_resource.default_config_path do
@@ -85,10 +118,7 @@ action :create do
     owner 'root'
     group 'root'
     mode '0644'
-    variables(
-      devices: new_resource.devices,
-      device_opts: new_resource.device_opts
-    )
+    variables(device_lines: lines)
     notifies :reload, "service[#{new_resource.service_name}]", :delayed
   end
 

@@ -14,29 +14,8 @@
 # You can usually identify which hard disks are on your system by
 # looking in /proc/ide and in /proc/scsi.
 
-<% if @devices.length > 0 -%>
-<%   @devices.each do |device, options| -%>
-<%=    "/dev/#{device} #{options || @device_opts}" %>
-<%   end -%>
-<% else -%>
-# The word DEVICESCAN will cause any remaining lines in this
-# configuration file to be ignored: it tells smartd to scan for all
-# ATA and SCSI devices.  DEVICESCAN may be followed by any of the
-# Directives listed below, which will be applied to all devices that
-# are found.  Most users should comment out DEVICESCAN and explicitly
-# list the devices that they wish to monitor.
-DEVICESCAN -m root -M exec /usr/share/smartmontools/smartd-runner
-
-# Alternative setting to ignore temperature and power-on hours reports
-# in syslog.
-#DEVICESCAN -I 194 -I 231 -I 9
-
-# Alternative setting to report more useful raw temperature in syslog.
-#DEVICESCAN -R 194 -R 231 -I 9
-
-# Alternative setting to report raw temperature changes >= 5 Celsius
-# and min/max temperatures.
-#DEVICESCAN -I 194 -I 231 -I 9 -W 5
+<% @device_lines.each do |line| -%>
+<%= line %>
 <% end -%>
 
 # First (primary) ATA/IDE hard disk.  Monitor all attributes, enable

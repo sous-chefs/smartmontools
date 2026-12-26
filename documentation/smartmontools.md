@@ -57,3 +57,25 @@ smartmontools 'default' do
   )
 end
 ```
+
+## Device selection
+
+Use short names or full paths under `/dev/` in arrays and hashes. By default,
+smartd scans only when `devices` is empty. Set `scan_devices false` to fail
+when an inventory is empty or true to discover additional devices after
+explicit entries. Set `scan_opts` to replace the default scan directives
+(`-m root -M exec /usr/share/smartmontools/smartd-runner`).
+
+`device_defaults` adds a smartd DEFAULT directive before device entries.
+`exclude_devices` lists devices to ignore during discovery. Exclusions
+require scanning and cannot also appear in the explicit list.
+
+```ruby
+smartmontools 'storage' do
+  device_defaults '-m admin@example.test'
+  devices('/dev/disk/by-id/example' => '-H')
+  scan_devices true
+  scan_opts '-a'
+  exclude_devices ['sdc']
+end
+```
